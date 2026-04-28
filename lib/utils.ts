@@ -11,12 +11,28 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
-export function formatMoney(value: number): string {
+/**
+ * French-style money formatting using ASCII spaces as thousands separator
+ * and a comma as the decimal separator. We avoid Intl.NumberFormat for PDF
+ * usage because it emits a NARROW NO-BREAK SPACE (U+202F) that Helvetica
+ * does not have a glyph for and which renders as "/" in jsPDF.
+ */
+export function formatMoney(value: number, decimals = 2): string {
   if (!isFinite(value)) value = 0;
-  return new Intl.NumberFormat("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
+  const fixed = value.toFixed(decimals);
+  const [intPart, decPart] = fixed.split(".");
+  const sign = intPart.startsWith("-") ? "-" : "";
+  const digits = sign ? intPart.slice(1) : intPart;
+  const withSpaces = digits.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return decimals > 0 ? `${sign}${withSpaces},${decPart}` : `${sign}${withSpaces}`;
+}
+
+/** Render TVA percentage cleanly: 20 -> "20%", 19.6 -> "19,6%". */
+export function formatTva(value: number): string {
+  if (!isFinite(value)) value = 0;
+  if (Number.isInteger(value)) return `${value}%`;
+  const s = value.toFixed(2).replace(/0+$/, "").replace(/\.$/, "");
+  return `${s.replace(".", ",")}%`;
 }
 
 export function currencySymbol(currency: Currency): string {
