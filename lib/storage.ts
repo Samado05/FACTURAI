@@ -5,12 +5,14 @@ import type {
   Client,
   EmitterSettings,
   InvoiceDocument,
+  Lang,
 } from "./types";
 
 const KEYS = {
   settings: "facturai:settings",
   clients: "facturai:clients",
   documents: "facturai:documents",
+  lang: "facturai:lang",
 } as const;
 
 function readJSON<T>(key: string, fallback: T): T {
@@ -33,14 +35,19 @@ function writeJSON<T>(key: string, value: T) {
 export const DEFAULT_SETTINGS: EmitterSettings = {
   nom: "",
   if: "",
+  ice: "",
   rc: "",
   patente: "",
   cnss: "",
+  formeJuridique: "",
+  capital: "",
   adresse: "",
+  ville: "",
   telephone: "",
   email: "",
   banque: "",
   compte: "",
+  iban: "",
   logo: "",
 };
 
@@ -97,6 +104,10 @@ export function useClients() {
 
 export function useDocuments() {
   return useStoredValue<InvoiceDocument[]>(KEYS.documents, []);
+}
+
+export function useLang() {
+  return useStoredValue<Lang>(KEYS.lang, "fr");
 }
 
 export function readSettings(): EmitterSettings {

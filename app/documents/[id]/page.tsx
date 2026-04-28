@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import PageHeader from "@/components/PageHeader";
 import DocumentForm from "@/components/DocumentForm";
-import { useDocuments } from "@/lib/storage";
+import { useDocuments, useLang } from "@/lib/storage";
 import type { InvoiceDocument } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 export default function EditDocumentPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const [lang] = useLang();
   const [documents, , hydrated] = useDocuments();
   const [doc, setDoc] = useState<InvoiceDocument | null>(null);
 
@@ -22,7 +24,7 @@ export default function EditDocumentPage() {
   if (!hydrated) {
     return (
       <div className="flex items-center justify-center py-12 text-slate-500">
-        Chargement...
+        {t(lang, "doc_loading")}
       </div>
     );
   }
@@ -31,16 +33,16 @@ export default function EditDocumentPage() {
     return (
       <div className="card p-8 text-center">
         <h2 className="text-lg font-semibold text-slate-900">
-          Document introuvable
+          {t(lang, "doc_not_found")}
         </h2>
         <p className="mt-2 text-sm text-slate-500">
-          Le document demandé n'existe pas ou a été supprimé.
+          {t(lang, "doc_not_found_hint")}
         </p>
         <button
           onClick={() => router.push("/documents")}
           className="btn-primary mt-4"
         >
-          Retour aux documents
+          {t(lang, "doc_back_to_documents")}
         </button>
       </div>
     );
@@ -49,8 +51,8 @@ export default function EditDocumentPage() {
   return (
     <>
       <PageHeader
-        title={`Modifier ${doc.numero}`}
-        subtitle="Mettez à jour les informations du document."
+        title={`${t(lang, "doc_modify_title")} ${doc.numero}`}
+        subtitle={t(lang, "doc_modify_subtitle")}
       />
       <DocumentForm existing={doc} />
     </>

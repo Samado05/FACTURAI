@@ -2,10 +2,12 @@
 
 import { useState, useEffect, ChangeEvent } from "react";
 import PageHeader from "@/components/PageHeader";
-import { useSettings, DEFAULT_SETTINGS } from "@/lib/storage";
+import { useLang, useSettings, DEFAULT_SETTINGS } from "@/lib/storage";
 import type { EmitterSettings } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 export default function SettingsPage() {
+  const [lang] = useLang();
   const [stored, setStored, hydrated] = useSettings();
   const [form, setForm] = useState<EmitterSettings>(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState(false);
@@ -21,7 +23,7 @@ export default function SettingsPage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 1024 * 1024) {
-      alert("Le logo ne doit pas dépasser 1 Mo.");
+      alert(lang === "en" ? "Logo must be under 1 MB." : "Le logo ne doit pas dépasser 1 Mo.");
       return;
     }
     const reader = new FileReader();
@@ -43,17 +45,17 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader
-        title="Paramètres"
-        subtitle="Informations de votre société utilisées sur tous les documents."
+        title={t(lang, "nav_settings")}
+        subtitle={t(lang, "settings_subtitle")}
       />
 
       <form onSubmit={handleSave} className="space-y-6">
         <section className="card p-5">
           <h2 className="mb-4 text-base font-semibold text-slate-900">
-            Identité
+            {t(lang, "settings_identity")}
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Nom / Société" required>
+            <Field label={t(lang, "field_name")} required>
               <input
                 className="input"
                 value={form.nom}
@@ -61,7 +63,7 @@ export default function SettingsPage() {
                 required
               />
             </Field>
-            <Field label="Email">
+            <Field label={t(lang, "field_email")}>
               <input
                 className="input"
                 type="email"
@@ -69,14 +71,22 @@ export default function SettingsPage() {
                 onChange={(e) => update("email", e.target.value)}
               />
             </Field>
-            <Field label="Téléphone">
+            <Field label={t(lang, "field_phone")}>
               <input
                 className="input"
                 value={form.telephone}
                 onChange={(e) => update("telephone", e.target.value)}
               />
             </Field>
-            <Field label="Adresse" full>
+            <Field label={t(lang, "field_city")}>
+              <input
+                className="input"
+                value={form.ville}
+                onChange={(e) => update("ville", e.target.value)}
+                placeholder="Casablanca"
+              />
+            </Field>
+            <Field label={t(lang, "field_address")} full>
               <textarea
                 className="input min-h-[80px]"
                 value={form.adresse}
@@ -87,7 +97,9 @@ export default function SettingsPage() {
         </section>
 
         <section className="card p-5">
-          <h2 className="mb-4 text-base font-semibold text-slate-900">Logo</h2>
+          <h2 className="mb-4 text-base font-semibold text-slate-900">
+            {t(lang, "settings_logo")}
+          </h2>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-lg border border-dashed border-slate-300 bg-slate-50">
               {form.logo ? (
@@ -98,12 +110,12 @@ export default function SettingsPage() {
                   className="h-full w-full object-contain"
                 />
               ) : (
-                <span className="text-xs text-slate-400">Aucun logo</span>
+                <span className="text-xs text-slate-400">{t(lang, "settings_no_logo")}</span>
               )}
             </div>
             <div className="flex flex-col gap-2">
               <label className="btn-secondary cursor-pointer">
-                Choisir un fichier
+                {t(lang, "settings_choose_file")}
                 <input
                   type="file"
                   accept="image/*"
@@ -117,45 +129,68 @@ export default function SettingsPage() {
                   className="btn-ghost text-red-600"
                   onClick={removeLogo}
                 >
-                  Supprimer le logo
+                  {t(lang, "settings_logo_remove")}
                 </button>
               )}
-              <p className="text-xs text-slate-500">PNG ou JPG, max 1 Mo.</p>
+              <p className="text-xs text-slate-500">{t(lang, "settings_logo_hint")}</p>
             </div>
           </div>
         </section>
 
         <section className="card p-5">
           <h2 className="mb-4 text-base font-semibold text-slate-900">
-            Informations légales
+            {t(lang, "settings_legal")}
           </h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Field label="IF">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label={t(lang, "field_if")}>
               <input
                 className="input"
                 value={form.if}
                 onChange={(e) => update("if", e.target.value)}
               />
             </Field>
-            <Field label="RC">
+            <Field label={t(lang, "field_ice")}>
+              <input
+                className="input"
+                value={form.ice}
+                onChange={(e) => update("ice", e.target.value)}
+              />
+            </Field>
+            <Field label={t(lang, "field_rc")}>
               <input
                 className="input"
                 value={form.rc}
                 onChange={(e) => update("rc", e.target.value)}
               />
             </Field>
-            <Field label="Patente">
+            <Field label={t(lang, "field_patente")}>
               <input
                 className="input"
                 value={form.patente}
                 onChange={(e) => update("patente", e.target.value)}
               />
             </Field>
-            <Field label="CNSS">
+            <Field label={t(lang, "field_cnss")}>
               <input
                 className="input"
                 value={form.cnss}
                 onChange={(e) => update("cnss", e.target.value)}
+              />
+            </Field>
+            <Field label={t(lang, "field_legal_form")}>
+              <input
+                className="input"
+                value={form.formeJuridique}
+                onChange={(e) => update("formeJuridique", e.target.value)}
+                placeholder="SARL, SA, SAS..."
+              />
+            </Field>
+            <Field label={t(lang, "field_capital")}>
+              <input
+                className="input"
+                value={form.capital}
+                onChange={(e) => update("capital", e.target.value)}
+                placeholder="100 000 MAD"
               />
             </Field>
           </div>
@@ -163,21 +198,29 @@ export default function SettingsPage() {
 
         <section className="card p-5">
           <h2 className="mb-4 text-base font-semibold text-slate-900">
-            Coordonnées bancaires
+            {t(lang, "settings_bank")}
           </h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Banque">
+            <Field label={t(lang, "field_bank")}>
               <input
                 className="input"
                 value={form.banque}
                 onChange={(e) => update("banque", e.target.value)}
               />
             </Field>
-            <Field label="Compte N° (RIB)">
+            <Field label={t(lang, "field_account")}>
               <input
                 className="input"
                 value={form.compte}
                 onChange={(e) => update("compte", e.target.value)}
+              />
+            </Field>
+            <Field label={t(lang, "field_iban")} full>
+              <input
+                className="input"
+                value={form.iban}
+                onChange={(e) => update("iban", e.target.value)}
+                placeholder="MA64 ..."
               />
             </Field>
           </div>
@@ -186,11 +229,11 @@ export default function SettingsPage() {
         <div className="flex items-center justify-end gap-3">
           {saved && (
             <span className="text-sm font-medium text-green-600">
-              ✓ Paramètres enregistrés
+              {t(lang, "settings_saved")}
             </span>
           )}
           <button type="submit" className="btn-primary">
-            Enregistrer
+            {t(lang, "btn_save")}
           </button>
         </div>
       </form>
@@ -210,7 +253,7 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <div className={full ? "sm:col-span-2" : ""}>
+    <div className={full ? "sm:col-span-2 lg:col-span-3" : ""}>
       <label className="label">
         {label} {required && <span className="text-red-500">*</span>}
       </label>

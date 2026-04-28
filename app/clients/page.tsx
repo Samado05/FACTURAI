@@ -2,25 +2,28 @@
 
 import { useMemo, useState } from "react";
 import PageHeader from "@/components/PageHeader";
-import { useClients } from "@/lib/storage";
-import type { Client, PaymentTerm } from "@/lib/types";
-import { PAYMENT_TERMS } from "@/lib/types";
+import { useClients, useLang } from "@/lib/storage";
+import type { Client, PaymentTerm, ReglementType } from "@/lib/types";
+import { PAYMENT_TERMS, REGLEMENT_TYPES } from "@/lib/types";
 import { uid } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 
 const EMPTY: Client = {
   id: "",
   nom: "",
   ice: "",
+  if: "",
   adresse: "",
   telephone: "",
   email: "",
   conditionsPaiement: "30j",
   echeance: "",
-  reglement: "",
+  reglement: "virement",
   createdAt: "",
 };
 
 export default function ClientsPage() {
+  const [lang] = useLang();
   const [clients, setClients] = useClients();
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Client | null>(null);
@@ -32,6 +35,7 @@ export default function ClientsPage() {
       (c) =>
         c.nom.toLowerCase().includes(q) ||
         c.ice.toLowerCase().includes(q) ||
+        (c.if || "").toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q)
     );
   }, [clients, search]);
@@ -39,12 +43,13 @@ export default function ClientsPage() {
   const startNew = () =>
     setEditing({ ...EMPTY, id: uid(), createdAt: new Date().toISOString() });
 
-  const startEdit = (c: Client) => setEditing({ ...c });
+  const startEdit = (c: Client) =>
+    setEditing({ ...EMPTY, ...c, if: c.if ?? "" });
 
   const save = () => {
     if (!editing) return;
     if (!editing.nom.trim()) {
-      alert("Le nom du client est obligatoire.");
+      alert(t(lang, "validate_client"));
       return;
     }
     setClients((prev) => {
@@ -58,18 +63,23 @@ export default function ClientsPage() {
   };
 
   const remove = (id: string) => {
-    if (!confirm("Supprimer ce client ?")) return;
+    if (!confirm(t(lang, "confirm_delete_client"))) return;
     setClients((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  const termLabel = (val: PaymentTerm) => {
+    const def = PAYMENT_TERMS.find((p) => p.value === val);
+    return def ? (lang === "en" ? def.labelEn : def.label) : "—";
   };
 
   return (
     <>
       <PageHeader
-        title="Clients"
-        subtitle="Gérez votre carnet d'adresses clients."
+        title={t(lang, "nav_clients")}
+        subtitle={t(lang, "clients_subtitle")}
         actions={
           <button className="btn-primary" onClick={startNew}>
-            + Nouveau client
+            {t(lang, "btn_new_client")}
           </button>
         }
       />
@@ -77,7 +87,7 @@ export default function ClientsPage() {
       <div className="mb-4">
         <input
           className="input max-w-sm"
-          placeholder="Rechercher un client..."
+          placeholder={t(lang, "clients_search")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -88,27 +98,36 @@ export default function ClientsPage() {
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50">
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th className="px-4 py-3">Nom / Société</th>
-                <th className="px-4 py-3">ICE</th>
-                <th className="px-4 py-3 hidden md:table-cell">Téléphone</th>
-                <th className="px-4 py-3 hidden md:table-cell">Email</th>
-                <th className="px-4 py-3">Paiement</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">{t(lang, "field_name")}</th>
+                <th className="px-4 py-3">{t(lang, "field_ice")}</th>
+                <th className="px-4 py-3 hidden md:table-cell">
+                  {t(lang, "field_if")}
+                </th>
+                <th className="px-4 py-3 hidden md:table-cell">
+                  {t(lang, "field_phone")}
+                </th>
+                <th className="px-4 py-3 hidden lg:table-cell">
+                  {t(lang, "field_email")}
+                </th>
+                <th className="px-4 py-3">{t(lang, "field_payment_terms")}</th>
+                <th className="px-4 py-3 text-right">
+                  {t(lang, "table_actions")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
               {filtered.length === 0 && (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-4 py-12 text-center text-sm text-slate-500"
                   >
-                    Aucun client.{" "}
+                    {t(lang, "clients_empty")}{" "}
                     <button
                       onClick={startNew}
                       className="text-brand-600 hover:underline"
                     >
-                      Ajouter un client
+                      {t(lang, "clients_add")}
                     </button>
                   </td>
                 </tr>
@@ -120,28 +139,29 @@ export default function ClientsPage() {
                   </td>
                   <td className="px-4 py-3 text-slate-600">{c.ice || "—"}</td>
                   <td className="px-4 py-3 text-slate-600 hidden md:table-cell">
-                    {c.telephone || "—"}
+                    {c.if || "—"}
                   </td>
                   <td className="px-4 py-3 text-slate-600 hidden md:table-cell">
+                    {c.telephone || "—"}
+                  </td>
+                  <td className="px-4 py-3 text-slate-600 hidden lg:table-cell">
                     {c.email || "—"}
                   </td>
                   <td className="px-4 py-3 text-slate-600">
-                    {PAYMENT_TERMS.find(
-                      (p) => p.value === c.conditionsPaiement
-                    )?.label || "—"}
+                    {termLabel(c.conditionsPaiement)}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
                       className="btn-ghost"
                       onClick={() => startEdit(c)}
                     >
-                      Modifier
+                      {t(lang, "btn_modify")}
                     </button>
                     <button
                       className="btn-ghost text-red-600"
                       onClick={() => remove(c.id)}
                     >
-                      Supprimer
+                      {t(lang, "btn_delete")}
                     </button>
                   </td>
                 </tr>
@@ -154,6 +174,7 @@ export default function ClientsPage() {
       {editing && (
         <ClientModal
           client={editing}
+          lang={lang}
           onChange={setEditing}
           onClose={() => setEditing(null)}
           onSave={save}
@@ -165,11 +186,13 @@ export default function ClientsPage() {
 
 function ClientModal({
   client,
+  lang,
   onChange,
   onClose,
   onSave,
 }: {
   client: Client;
+  lang: "fr" | "en";
   onChange: (c: Client) => void;
   onClose: () => void;
   onSave: () => void;
@@ -183,15 +206,19 @@ function ClientModal({
         <div className="sticky top-0 flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4">
           <h2 className="text-base font-semibold text-slate-900">
             {client.createdAt && client.nom
-              ? "Modifier le client"
-              : "Nouveau client"}
+              ? lang === "en"
+                ? "Edit client"
+                : "Modifier le client"
+              : lang === "en"
+                ? "New client"
+                : "Nouveau client"}
           </h2>
           <button onClick={onClose} className="btn-ghost">
             ✕
           </button>
         </div>
         <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
-          <Field label="Nom / Société" required>
+          <Field label={t(lang, "field_name")} required>
             <input
               className="input"
               value={client.nom}
@@ -200,28 +227,28 @@ function ClientModal({
               required
             />
           </Field>
-          <Field label="ICE">
+          <Field label={t(lang, "field_ice")}>
             <input
               className="input"
               value={client.ice}
               onChange={(e) => update("ice", e.target.value)}
             />
           </Field>
-          <Field label="Adresse" full>
-            <textarea
-              className="input min-h-[70px]"
-              value={client.adresse}
-              onChange={(e) => update("adresse", e.target.value)}
+          <Field label={t(lang, "field_if")}>
+            <input
+              className="input"
+              value={client.if}
+              onChange={(e) => update("if", e.target.value)}
             />
           </Field>
-          <Field label="Téléphone">
+          <Field label={t(lang, "field_phone")}>
             <input
               className="input"
               value={client.telephone}
               onChange={(e) => update("telephone", e.target.value)}
             />
           </Field>
-          <Field label="Email">
+          <Field label={t(lang, "field_email")}>
             <input
               className="input"
               type="email"
@@ -229,7 +256,14 @@ function ClientModal({
               onChange={(e) => update("email", e.target.value)}
             />
           </Field>
-          <Field label="Conditions de paiement">
+          <Field label={t(lang, "field_address")} full>
+            <textarea
+              className="input min-h-[70px]"
+              value={client.adresse}
+              onChange={(e) => update("adresse", e.target.value)}
+            />
+          </Field>
+          <Field label={t(lang, "field_payment_terms")}>
             <select
               className="input"
               value={client.conditionsPaiement}
@@ -239,34 +273,34 @@ function ClientModal({
             >
               {PAYMENT_TERMS.map((p) => (
                 <option key={p.value} value={p.value}>
-                  {p.label}
+                  {lang === "en" ? p.labelEn : p.label}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Échéance">
-            <input
-              type="date"
-              className="input"
-              value={client.echeance || ""}
-              onChange={(e) => update("echeance", e.target.value)}
-            />
-          </Field>
-          <Field label="Règlement (Virement / Chèque / Espèces)" full>
-            <input
+          <Field label={t(lang, "field_payment_method")}>
+            <select
               className="input"
               value={client.reglement || ""}
-              onChange={(e) => update("reglement", e.target.value)}
-              placeholder="Virement bancaire"
-            />
+              onChange={(e) =>
+                update("reglement", e.target.value as ReglementType)
+              }
+            >
+              <option value="">—</option>
+              {REGLEMENT_TYPES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {lang === "en" ? r.labelEn : r.label}
+                </option>
+              ))}
+            </select>
           </Field>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
           <button className="btn-secondary" onClick={onClose}>
-            Annuler
+            {t(lang, "btn_cancel")}
           </button>
           <button className="btn-primary" onClick={onSave}>
-            Enregistrer
+            {t(lang, "btn_save")}
           </button>
         </div>
       </div>

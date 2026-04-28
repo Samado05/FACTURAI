@@ -1,31 +1,57 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
-import { useDocuments, useSettings } from "@/lib/storage";
+import { useDocuments, useLang, useSettings } from "@/lib/storage";
 import {
   DOCUMENT_TYPES,
   DOCUMENT_STATUSES,
 } from "@/lib/types";
 import type { DocumentStatus, DocumentType } from "@/lib/types";
-import { documentTypeShort, formatDate, formatMoney } from "@/lib/utils";
+import {
+  applyOverdue,
+  currencySymbol,
+  documentTypeShort,
+  formatDate,
+  formatMoney,
+} from "@/lib/utils";
 import { exportDocumentPDF } from "@/lib/pdf";
+import { t } from "@/lib/i18n";
 
 export default function DocumentsPage() {
-  const [documents, setDocuments] = useDocuments();
+  const [lang] = useLang();
+  const [documents, setDocuments, hydrated] = useDocuments();
   const [settings] = useSettings();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<DocumentType | "all">("all");
   const [statusFilter, setStatusFilter] = useState<DocumentStatus | "all">(
     "all"
   );
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  // Auto-mark overdue invoices on mount/refresh
+  useEffect(() => {
+    if (!hydrated) return;
+    const updated = applyOverdue(documents);
+    if (updated !== documents) setDocuments(updated);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return documents
       .filter((d) => (typeFilter === "all" ? true : d.type === typeFilter))
       .filter((d) => (statusFilter === "all" ? true : d.status === statusFilter))
+      .filter((d) => {
+        if (!dateFrom) return true;
+        return d.dateEmission >= dateFrom;
+      })
+      .filter((d) => {
+        if (!dateTo) return true;
+        return d.dateEmission <= dateTo;
+      })
       .filter((d) => {
         if (!q) return true;
         return (
@@ -39,11 +65,10 @@ export default function DocumentsPage() {
           new Date(b.dateEmission).getTime() -
           new Date(a.dateEmission).getTime()
       );
-  }, [documents, search, typeFilter, statusFilter]);
+  }, [documents, search, typeFilter, statusFilter, dateFrom, dateTo]);
 
   const remove = (id: string) => {
-    if (!confirm("Supprimer ce document ? Cette action est irréversible."))
-      return;
+    if (!confirm(t(lang, "confirm_delete_doc"))) return;
     setDocuments((prev) => prev.filter((d) => d.id !== id));
   };
 
@@ -53,14 +78,24 @@ export default function DocumentsPage() {
     );
   };
 
+  const statusLabel = (s: DocumentStatus) => {
+    const def = DOCUMENT_STATUSES.find((x) => x.value === s);
+    return def ? (lang === "en" ? def.labelEn : def.label) : s;
+  };
+
+  const typeLabel = (val: DocumentType) => {
+    const def = DOCUMENT_TYPES.find((d) => d.value === val);
+    return def ? (lang === "en" ? def.labelEn : def.label) : val;
+  };
+
   return (
     <>
       <PageHeader
-        title="Documents"
-        subtitle="Historique de vos factures, devis, BL et BC."
+        title={t(lang, "nav_documents")}
+        subtitle={t(lang, "documents_subtitle")}
         actions={
           <Link href="/new" className="btn-primary">
-            + Nouveau document
+            {t(lang, "btn_new_document")}
           </Link>
         }
       />
@@ -68,7 +103,7 @@ export default function DocumentsPage() {
       <div className="mb-4 flex flex-wrap gap-3">
         <input
           className="input max-w-xs"
-          placeholder="Rechercher..."
+          placeholder={t(lang, "documents_search")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -79,10 +114,10 @@ export default function DocumentsPage() {
             setTypeFilter(e.target.value as DocumentType | "all")
           }
         >
-          <option value="all">Tous les types</option>
-          {DOCUMENT_TYPES.map((t) => (
-            <option key={t.value} value={t.value}>
-              {t.label}
+          <option value="all">{t(lang, "documents_all_types")}</option>
+          {DOCUMENT_TYPES.map((tt) => (
+            <option key={tt.value} value={tt.value}>
+              {typeLabel(tt.value)}
             </option>
           ))}
         </select>
@@ -93,13 +128,27 @@ export default function DocumentsPage() {
             setStatusFilter(e.target.value as DocumentStatus | "all")
           }
         >
-          <option value="all">Tous les statuts</option>
+          <option value="all">{t(lang, "documents_all_statuses")}</option>
           {DOCUMENT_STATUSES.map((s) => (
             <option key={s.value} value={s.value}>
-              {s.label}
+              {statusLabel(s.value)}
             </option>
           ))}
         </select>
+        <input
+          type="date"
+          className="input max-w-[160px]"
+          value={dateFrom}
+          onChange={(e) => setDateFrom(e.target.value)}
+          aria-label={lang === "en" ? "From date" : "Date début"}
+        />
+        <input
+          type="date"
+          className="input max-w-[160px]"
+          value={dateTo}
+          onChange={(e) => setDateTo(e.target.value)}
+          aria-label={lang === "en" ? "To date" : "Date fin"}
+        />
       </div>
 
       <div className="card overflow-hidden">
@@ -107,13 +156,17 @@ export default function DocumentsPage() {
           <table className="min-w-full divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50">
               <tr className="text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <th className="px-4 py-3">Numéro</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Client</th>
-                <th className="px-4 py-3 text-right">Montant TTC</th>
-                <th className="px-4 py-3">Statut</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">{t(lang, "table_number")}</th>
+                <th className="px-4 py-3">{t(lang, "table_type")}</th>
+                <th className="px-4 py-3">{t(lang, "table_date")}</th>
+                <th className="px-4 py-3">{t(lang, "table_client")}</th>
+                <th className="px-4 py-3 text-right">
+                  {t(lang, "table_amount_ttc")}
+                </th>
+                <th className="px-4 py-3">{t(lang, "table_status")}</th>
+                <th className="px-4 py-3 text-right">
+                  {t(lang, "table_actions")}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
@@ -125,16 +178,16 @@ export default function DocumentsPage() {
                   >
                     {documents.length === 0 ? (
                       <>
-                        Aucun document.{" "}
+                        {t(lang, "documents_empty")}{" "}
                         <Link
                           href="/new"
                           className="text-brand-600 hover:underline"
                         >
-                          Créer le premier
+                          {t(lang, "dashboard_create_first")}
                         </Link>
                       </>
                     ) : (
-                      "Aucun document ne correspond aux filtres."
+                      t(lang, "documents_no_match")
                     )}
                   </td>
                 </tr>
@@ -157,17 +210,17 @@ export default function DocumentsPage() {
                       {documentTypeShort(d.type)}
                     </td>
                     <td className="px-4 py-3 text-slate-600">
-                      {formatDate(d.dateEmission)}
+                      {formatDate(d.dateEmission, lang)}
                     </td>
                     <td className="px-4 py-3 text-slate-700">
                       {d.client.nom || "—"}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-slate-900">
-                      {formatMoney(d.totals.totalTTC)} MAD
+                      {formatMoney(d.totals.totalTTC)} {currencySymbol(d.currency)}
                     </td>
                     <td className="px-4 py-3">
                       <select
-                        className={`rounded-md border-none px-2 py-1 text-xs font-medium ${statusDef?.color}`}
+                        className={`rounded-md border-none px-2 py-1 text-xs font-medium ${statusDef?.color ?? ""}`}
                         value={d.status}
                         onChange={(e) =>
                           updateStatus(
@@ -178,26 +231,28 @@ export default function DocumentsPage() {
                       >
                         {DOCUMENT_STATUSES.map((s) => (
                           <option key={s.value} value={s.value}>
-                            {s.label}
+                            {statusLabel(s.value)}
                           </option>
                         ))}
                       </select>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Link href={`/documents/${d.id}`} className="btn-ghost">
-                        Modifier
+                        {t(lang, "btn_modify")}
                       </Link>
                       <button
                         className="btn-ghost"
-                        onClick={() => exportDocumentPDF(d, settings)}
+                        onClick={() =>
+                          exportDocumentPDF(d, settings, lang)
+                        }
                       >
-                        PDF
+                        {t(lang, "btn_pdf")}
                       </button>
                       <button
                         className="btn-ghost text-red-600"
                         onClick={() => remove(d.id)}
                       >
-                        Suppr.
+                        {t(lang, "btn_short_delete")}
                       </button>
                     </td>
                   </tr>

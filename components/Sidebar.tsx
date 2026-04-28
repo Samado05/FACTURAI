@@ -2,17 +2,21 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import LangToggle from "./LangToggle";
+import { useLang } from "@/lib/storage";
+import { t } from "@/lib/i18n";
 
-const NAV = [
-  { href: "/", label: "Tableau de bord", icon: DashboardIcon },
-  { href: "/new", label: "Nouveau document", icon: PlusIcon },
-  { href: "/documents", label: "Documents", icon: DocsIcon },
-  { href: "/clients", label: "Clients", icon: UsersIcon },
-  { href: "/settings", label: "Paramètres", icon: GearIcon },
-];
+const NAV_KEYS = [
+  { href: "/", key: "nav_dashboard", icon: DashboardIcon },
+  { href: "/new", key: "nav_new", icon: PlusIcon },
+  { href: "/documents", key: "nav_documents", icon: DocsIcon },
+  { href: "/clients", key: "nav_clients", icon: UsersIcon },
+  { href: "/settings", key: "nav_settings", icon: GearIcon },
+] as const;
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const [lang] = useLang();
   return (
     <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-30 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white">
       <div className="flex h-16 items-center gap-2 border-b border-slate-200 px-5">
@@ -22,12 +26,12 @@ export default function Sidebar() {
         <div className="flex flex-col leading-tight">
           <span className="font-bold text-slate-900">FacturAI</span>
           <span className="text-[11px] text-slate-500">
-            Gestion de facturation
+            {t(lang, "app_tagline")}
           </span>
         </div>
       </div>
       <nav className="flex-1 space-y-1 p-3">
-        {NAV.map((item) => {
+        {NAV_KEYS.map((item) => {
           const active =
             item.href === "/"
               ? pathname === "/"
@@ -43,13 +47,14 @@ export default function Sidebar() {
               }`}
             >
               <item.icon className="h-5 w-5" />
-              {item.label}
+              {t(lang, item.key)}
             </Link>
           );
         })}
       </nav>
-      <div className="border-t border-slate-200 p-4 text-xs text-slate-400">
-        v1.0 — Stockage local
+      <div className="border-t border-slate-200 p-4 text-xs text-slate-400 space-y-3">
+        <LangToggle />
+        <div>{t(lang, "storage_note")}</div>
       </div>
     </aside>
   );

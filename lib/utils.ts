@@ -1,5 +1,11 @@
-import type { DocumentType, InvoiceItem, InvoiceDocument } from "./types";
-import { DOCUMENT_TYPES } from "./types";
+import type {
+  Currency,
+  DocumentType,
+  InvoiceItem,
+  InvoiceDocument,
+  Lang,
+} from "./types";
+import { CURRENCIES, DOCUMENT_TYPES } from "./types";
 
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -13,16 +19,20 @@ export function formatMoney(value: number): string {
   }).format(value);
 }
 
-export function formatMAD(value: number): string {
-  return `${formatMoney(value)} MAD`;
+export function currencySymbol(currency: Currency): string {
+  return CURRENCIES.find((c) => c.value === currency)?.symbol ?? currency;
 }
 
-export function formatDate(iso: string): string {
+export function formatAmount(value: number, currency: Currency): string {
+  return `${formatMoney(value)} ${currencySymbol(currency)}`;
+}
+
+export function formatDate(iso: string, lang: Lang = "fr"): string {
   if (!iso) return "—";
   try {
     const d = new Date(iso);
     if (isNaN(d.getTime())) return iso;
-    return d.toLocaleDateString("fr-FR", {
+    return d.toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -79,10 +89,37 @@ export function nextDocumentNumber(
   return `${prefix}${String(next).padStart(3, "0")}`;
 }
 
-export function documentTypeLabel(type: DocumentType): string {
-  return DOCUMENT_TYPES.find((t) => t.value === type)?.label ?? type;
+export function documentTypeLabel(type: DocumentType, lang: Lang = "fr"): string {
+  const t = DOCUMENT_TYPES.find((tt) => tt.value === type);
+  if (!t) return type;
+  return lang === "en" ? t.labelEn : t.label;
 }
 
 export function documentTypeShort(type: DocumentType): string {
   return DOCUMENT_TYPES.find((t) => t.value === type)?.short ?? type;
+}
+
+/**
+ * Auto-mark documents as "en_retard" when past due date and not paid.
+ * Only applies to invoices ("facture") that are sent and not yet paid.
+ */
+export function applyOverdue(docs: InvoiceDocument[]): InvoiceDocument[] {
+  const today = todayISO();
+  let changed = false;
+  const next = docs.map((d) => {
+    if (d.type !== "facture") return d;
+    if (!d.dateEcheance) return d;
+    if (d.status !== "envoye" && d.status !== "en_retard") return d;
+    const isPast = d.dateEcheance < today;
+    if (isPast && d.status === "envoye") {
+      changed = true;
+      return { ...d, status: "en_retard" as const };
+    }
+    if (!isPast && d.status === "en_retard") {
+      changed = true;
+      return { ...d, status: "envoye" as const };
+    }
+    return d;
+  });
+  return changed ? next : docs;
 }
