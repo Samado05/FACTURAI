@@ -5,12 +5,17 @@ export function uid(): string {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
-export function formatMoney(value: number): string {
+export function formatMoney(value: number, decimals = 2): string {
   if (!isFinite(value)) value = 0;
   return new Intl.NumberFormat("fr-FR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  })
+    .format(value)
+    // Replace the narrow no-break (U+202F) and no-break (U+00A0) spaces that
+    // some environments (PDF renderers, certain mobile browsers) display as
+    // a slash or garbage character with a regular space.
+    .replace(/[  ]/g, " ");
 }
 
 export function formatMAD(value: number): string {

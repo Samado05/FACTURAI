@@ -255,7 +255,7 @@ export default function DocumentForm({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pb-24 sm:pb-0">
       {/* Type tabs */}
       <div className="card overflow-hidden">
         <div className="grid grid-cols-2 sm:grid-cols-4">
@@ -490,7 +490,8 @@ export default function DocumentForm({
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Desktop / tablet table */}
+        <div className="hidden sm:block overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
               <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -522,6 +523,7 @@ export default function DocumentForm({
                         type="number"
                         min="0"
                         step="any"
+                        inputMode="decimal"
                         className="input text-right"
                         value={it.quantite}
                         onChange={(e) =>
@@ -538,6 +540,7 @@ export default function DocumentForm({
                         type="number"
                         min="0"
                         step="any"
+                        inputMode="decimal"
                         className="input text-right"
                         value={it.prixUnitaire}
                         onChange={(e) =>
@@ -601,6 +604,112 @@ export default function DocumentForm({
               })}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile card layout */}
+        <div className="sm:hidden space-y-3">
+          {items.map((it, idx) => {
+            const c = computeItem(it);
+            return (
+              <div
+                key={it.id}
+                className="relative rounded-xl border border-slate-200 bg-slate-50/50 p-3"
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Ligne {idx + 1}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeItem(it.id)}
+                    disabled={items.length === 1}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+                    aria-label="Supprimer la ligne"
+                  >
+                    <span className="text-xl leading-none">×</span>
+                  </button>
+                </div>
+
+                <div className="mb-2">
+                  <label className="label">Description</label>
+                  <input
+                    className="input"
+                    value={it.description}
+                    onChange={(e) =>
+                      updateItem(it.id, "description", e.target.value)
+                    }
+                    placeholder="Désignation..."
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="label">Qté</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputMode="decimal"
+                      className="input text-right"
+                      value={it.quantite}
+                      onChange={(e) =>
+                        updateItem(
+                          it.id,
+                          "quantite",
+                          parseFloat(e.target.value) || 0
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="label">P.U. HT</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      inputMode="decimal"
+                      className="input text-right"
+                      value={it.prixUnitaire}
+                      onChange={(e) =>
+                        updateItem(
+                          it.id,
+                          "prixUnitaire",
+                          parseFloat(e.target.value) || 0
+                        )
+                      }
+                    />
+                  </div>
+                  <div>
+                    <label className="label">TVA</label>
+                    <select
+                      className="input"
+                      value={it.tva}
+                      onChange={(e) =>
+                        updateItem(
+                          it.id,
+                          "tva",
+                          parseFloat(e.target.value) || 0
+                        )
+                      }
+                    >
+                      {TVA_RATES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}%
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-2 flex items-center justify-between rounded-lg bg-white px-3 py-2 text-sm">
+                  <span className="text-slate-500">Total HT</span>
+                  <span className="font-semibold tabular-nums text-slate-900">
+                    {formatMoney(c.totalHT)} MAD
+                  </span>
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         {/* Totals */}
@@ -678,8 +787,8 @@ export default function DocumentForm({
         </div>
       </section>
 
-      {/* Actions */}
-      <div className="sticky bottom-0 -mx-4 sm:-mx-6 lg:-mx-8 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white/95 p-4 backdrop-blur">
+      {/* Desktop / tablet actions */}
+      <div className="hidden sm:flex sticky bottom-0 -mx-4 sm:-mx-6 lg:-mx-8 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white/95 p-4 backdrop-blur">
         <button
           type="button"
           className="btn-secondary"
@@ -694,6 +803,47 @@ export default function DocumentForm({
           Enregistrer & retourner
         </button>
         <button type="button" className="btn-primary" onClick={handleExport}>
+          Exporter PDF
+        </button>
+      </div>
+
+      {/* Mobile actions: stack of buttons + fixed PDF export bar */}
+      <div className="sm:hidden flex flex-col gap-2">
+        <button
+          type="button"
+          className="btn-secondary w-full"
+          onClick={() => router.back()}
+        >
+          Annuler
+        </button>
+        <button
+          type="button"
+          className="btn-secondary w-full"
+          onClick={handleSaveStay}
+        >
+          Enregistrer
+        </button>
+        <button
+          type="button"
+          className="btn-primary w-full"
+          onClick={handleSave}
+        >
+          Enregistrer & retourner
+        </button>
+      </div>
+
+      {/* Fixed PDF export bar on mobile (sits above bottom nav) */}
+      <div
+        className="sm:hidden fixed left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-2 backdrop-blur"
+        style={{
+          bottom: "calc(64px + env(safe-area-inset-bottom, 0px))",
+        }}
+      >
+        <button
+          type="button"
+          className="btn-primary w-full"
+          onClick={handleExport}
+        >
           Exporter PDF
         </button>
       </div>

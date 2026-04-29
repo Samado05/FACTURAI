@@ -170,11 +170,18 @@ export async function exportDocumentPDF(
   cursorY = clientBoxY + 40;
 
   // ===== ITEMS TABLE =====
+  // Description column width in mm — used to pre-wrap long descriptions so they
+  // don't overflow into adjacent columns.
+  const DESC_COL_W = 70;
   const tableData = doc.items.map((it, idx) => {
     const c = computeItem(it);
+    const wrappedDesc = pdf.splitTextToSize(
+      it.description || "—",
+      DESC_COL_W - 4
+    );
     return [
       String(idx + 1),
-      it.description || "—",
+      Array.isArray(wrappedDesc) ? wrappedDesc.join("\n") : wrappedDesc,
       formatMoney(it.quantite),
       formatMoney(it.prixUnitaire),
       `${it.tva}%`,
@@ -196,6 +203,7 @@ export async function exportDocumentPDF(
       lineColor: [...BORDER] as unknown as [number, number, number],
       lineWidth: 0.1,
       textColor: [...TEXT] as unknown as [number, number, number],
+      overflow: "linebreak",
     },
     headStyles: {
       fillColor: [...BRAND] as unknown as [number, number, number],
@@ -203,12 +211,12 @@ export async function exportDocumentPDF(
       fontStyle: "bold",
     },
     columnStyles: {
-      0: { cellWidth: 10, halign: "center" },
-      1: { cellWidth: "auto" },
-      2: { cellWidth: 18, halign: "right" },
-      3: { cellWidth: 26, halign: "right" },
-      4: { cellWidth: 16, halign: "center" },
-      5: { cellWidth: 28, halign: "right" },
+      0: { cellWidth: 8, halign: "center" },
+      1: { cellWidth: DESC_COL_W },
+      2: { cellWidth: 15, halign: "right" },
+      3: { cellWidth: 28, halign: "right" },
+      4: { cellWidth: 15, halign: "center" },
+      5: { cellWidth: 30, halign: "right" },
     },
     didDrawPage: () => drawFooter(pdf, doc, emitter),
   });
